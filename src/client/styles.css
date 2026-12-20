@@ -144,8 +144,41 @@ dialog:focus-visible { outline: none; }
 .settings { display: grid; gap: 10px; margin: 0; }
 .settings dt { color: #d9d4cf; }
 .settings dd { margin: 0; text-align: right; }
-.settings dl, .settings > div { display: flex; justify-content: space-between; gap: 12px; }
+dl.settings > div { display: flex; justify-content: space-between; gap: 12px; }
 .settings label { grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; }
+.setting-row { display: grid; gap: 4px; }
+.setting-pair { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; }
+.setting-pair label { grid-template-columns: none; }
+.setting-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.setting-inline input:not([type='radio'], [type='range'], [type='checkbox']) { width: 6.5em; text-align: right; }
+.prefix-input {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #555;
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+}
+.prefix-input:focus-within { outline: 3px solid var(--gold); outline-offset: 1px; }
+.prefix-input .prefix { font-weight: bold; user-select: none; }
+.prefix-input input:not([type='radio'], [type='range'], [type='checkbox']) {
+  width: 5.5em;
+  min-height: 42px;
+  padding: 8px 0 8px 2px;
+  border: 0;
+  background: transparent;
+  outline: 0;
+  text-align: left;
+}
+.setting-error { color: #ffd4b0; text-align: right; }
 
 /* The card table fills the screen: opponents around the edge, your hand along the bottom.
    Nothing may move during a game. Anything that comes and goes floats, and everything else keeps its space. */

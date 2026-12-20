@@ -7,8 +7,19 @@
 
 import { z } from 'zod'
 
-/** A whole number within limits, in steps. */
-const points = (min: number, max: number, step: number) => z.int().min(min).max(max).multipleOf(step)
+/** A whole number within limits. */
+const whole = (min: number, max: number) => z.int().min(min).max(max)
+
+/** Allowed ranges for numeric table settings. */
+export const SETTING_LIMITS = {
+  target: { min: 100, max: 1000 },
+  floor: { min: -1000, max: -100 },
+  bagLimit: { min: 1, max: 20 },
+  bagPenalty: { min: 10, max: 500 },
+  nilValue: { min: 0, max: 500 },
+  blindNilValue: { min: 0, max: 1000 },
+  blindNilDeficit: { min: 1, max: 1000 },
+} as const
 
 /** Settings from before the trailing choice had an amount said only whether blind nil needed a deficit, of 100. */
 export function upgradeSettings(settings: unknown): unknown {
@@ -20,21 +31,21 @@ export function upgradeSettings(settings: unknown): unknown {
 /** Checks settings from a browser. Those in an older form are brought up to date first. */
 export const settingsSchema = z.preprocess(upgradeSettings, z.strictObject({
   /** Score that wins the game. */
-  target: points(100, 1000, 50),
+  target: whole(SETTING_LIMITS.target.min, SETTING_LIMITS.target.max),
   /** Score that loses the game, or null for none. */
-  floor: points(-1000, -100, 50).nullable(),
+  floor: whole(SETTING_LIMITS.floor.min, SETTING_LIMITS.floor.max).nullable(),
   /** Bags that trigger a penalty, or null for no penalty. */
-  bagLimit: points(1, 20, 1).nullable(),
-  bagPenalty: points(10, 500, 10),
-  nilValue: points(0, 500, 10),
+  bagLimit: whole(SETTING_LIMITS.bagLimit.min, SETTING_LIMITS.bagLimit.max).nullable(),
+  bagPenalty: whole(SETTING_LIMITS.bagPenalty.min, SETTING_LIMITS.bagPenalty.max),
+  nilValue: whole(SETTING_LIMITS.nilValue.min, SETTING_LIMITS.nilValue.max),
   /** Whether a failed nil bidder's tricks also count towards their partner's bid. */
   failedNilCounts: z.boolean(),
   /** Whether partners' bids may total at most 13. */
   teamBidCap: z.boolean(),
   blindNil: z.boolean(),
-  blindNilValue: points(0, 1000, 10),
+  blindNilValue: whole(SETTING_LIMITS.blindNilValue.min, SETTING_LIMITS.blindNilValue.max),
   /** How far a team must trail to go blind nil, or null for anyone. */
-  blindNilDeficit: z.union([z.literal(100), z.literal(200), z.null()]),
+  blindNilDeficit: whole(SETTING_LIMITS.blindNilDeficit.min, SETTING_LIMITS.blindNilDeficit.max).nullable(),
   /**
    * Whether a blind nil player and their partner trade a card. Tables saved before this existed lack it,
    * which counts as off. A page opened before then leaves it out when changing settings, which turns it on.

@@ -34,7 +34,8 @@ test('four people play to a winner and have a rematch', async ({ browser }) => {
   test.setTimeout(240_000)
   const players = await openPlayers(browser, server, NAMES)
   const ann = players[0]!
-  await ann.getByLabel('Winning score').selectOption('100')
+  await ann.getByLabel('Winning score').fill('100')
+  await ann.getByLabel('Winning score').press('Enter')
   await underway(players)
   const won = ann.getByRole('heading', { name: / win!$/ })
   for (;;) {
@@ -156,7 +157,8 @@ test('blind nil scores correctly both made and failed', async ({ browser }) => {
   test.setTimeout(240_000)
   const players = await openPlayers(browser, server, NAMES)
   const ann = players[0]!
-  await ann.getByLabel('Winning score').selectOption('1000')
+  await ann.getByLabel('Winning score').fill('1000')
+  await ann.getByLabel('Winning score').press('Enter')
   await startGame(ann)
   const outcomes = new Set<string>()
   for (let hand = 1; outcomes.size < 2; hand++) {

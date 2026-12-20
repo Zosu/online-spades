@@ -62,28 +62,98 @@ test('names a player who has lost their connection, whose seat the host can open
 })
 
 test('others see who will start, and the settings as text', () => {
-  show('bob')
+  show('bob', lobby4(DEFAULT_SETTINGS))
   expect(screen.queryByRole('button', { name: 'Start game' })).toBeNull()
   expect(screen.getByText('Waiting for Ann to start the game.')).toBeTruthy()
   expect(screen.queryByRole('combobox')).toBeNull()
+  expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.getByText('Winning score').nextSibling?.textContent).toBe('500')
+  expect(screen.getByText('Losing score').nextSibling?.textContent).toBe('None')
+  expect(screen.getByText('Bag penalty').nextSibling?.textContent).toBe('Every 10 bags')
+  expect(screen.getByText('Who can go blind nil').nextSibling?.textContent).toBe('A team trailing by 200 or more')
   expect(screen.getByText('Spectators see').nextSibling?.textContent).toBe("One player's hand")
 })
 
+test('read-only bag penalty says Every bag for 1 and Off for null', () => {
+  show('bob', lobby4({ bagLimit: 1 }))
+  expect(screen.getByText('Bag penalty').nextSibling?.textContent).toBe('Every bag')
+  cleanup()
+  show('bob', lobby4({ bagLimit: null }))
+  expect(screen.getByText('Bag penalty').nextSibling?.textContent).toBe('Off')
+})
+
 test.each<[string, string, Partial<Settings>]>([
-  ['Winning score', '300', { target: 300 }],
-  ['Losing score', '-200', { floor: -200 }],
   ['Bag penalty', 'Off', { bagLimit: null }],
-  ['Bag penalty', 'Every 5 bags', { bagLimit: 5 }],
-  ['Points lost for bags', '50', { bagPenalty: 50 }],
   ['Team bid limit', 'No limit', { teamBidCap: false }],
-  ['Who can go blind nil', 'A team trailing by 100 or more', { blindNilDeficit: 100 }],
   ['Who can go blind nil', 'Anyone', { blindNilDeficit: null }],
   ['Spectators see', 'All four hands', { spectatorView: 'all' }],
 ])('changing %s to %s sends the full settings', async (label, option, change) => {
   const { send, user } = show('ann', lobby4(DEFAULT_SETTINGS))
   await user.selectOptions(screen.getByLabelText(label), option)
   expect(send).toHaveBeenCalledWith({ t: 'settings', settings: { ...DEFAULT_SETTINGS, ...change } })
+})
+
+test.each<[string, string, Partial<Settings>, 'Enter' | 'blur']>([
+  ['Winning score', '325', { target: 325 }, 'Enter'],
+  ['Points lost for bags', '75', { bagPenalty: 75 }, 'blur'],
+  ['Nil value', '125', { nilValue: 125 }, 'Enter'],
+  ['Blind nil value', '250', { blindNilValue: 250 }, 'blur'],
+  ['Bags before penalty', '5', { bagLimit: 5 }, 'Enter'],
+  ['Blind nil trailing amount', '150', { blindNilDeficit: 150 }, 'blur'],
+])('changing %s to %s uses a numeric keypad and commits on %j', async (label, value, change, how) => {
+  const { send, user } = show('ann', lobby4(DEFAULT_SETTINGS))
+  const input = screen.getByLabelText<HTMLInputElement>(label)
+  expect(input.getAttribute('inputmode')).toBe('numeric')
+  expect(input.getAttribute('pattern')).toBe('[0-9]*')
+  await user.clear(input)
+  await user.type(input, value)
+  expect(send).not.toHaveBeenCalled()
+  if (how === 'Enter') await user.keyboard('{Enter}')
+  else await user.tab()
+  expect(send).toHaveBeenCalledWith({ t: 'settings', settings: { ...DEFAULT_SETTINGS, ...change } })
+})
+
+test('invalid or empty number inputs revert on Enter or blur without sending', async () => {
+  const { send, user } = show('ann', lobby4(DEFAULT_SETTINGS))
+  const target = screen.getByLabelText<HTMLInputElement>('Winning score')
+  await user.clear(target)
+  await user.type(target, '50{Enter}')
+  expect(send).not.toHaveBeenCalled()
+  expect(target.value).toBe('500')
+  expect(screen.getByRole('alert').textContent).toBe('Enter a whole number from 100 to 1000.')
+  await user.tab()
+  expect(screen.getByRole('alert').textContent).toBe('Enter a whole number from 100 to 1000.')
+
+  await user.clear(target)
+  await user.tab()
+  expect(send).not.toHaveBeenCalled()
+  expect(target.value).toBe('500')
+})
+
+test('hybrid controls toggle off and on with defaults and a fixed minus prefix for losing score', async () => {
+  const { send, user } = show('ann', lobby4({ ...DEFAULT_SETTINGS, floor: null, bagLimit: null, blindNilDeficit: null }))
+  expect(screen.queryByLabelText('Losing score amount')).toBeNull()
+  expect(screen.queryByLabelText('Bags before penalty')).toBeNull()
+  expect(screen.queryByLabelText('Blind nil trailing amount')).toBeNull()
+
+  await user.selectOptions(screen.getByLabelText('Losing score'), 'At a score')
+  expect(send).toHaveBeenCalledWith({ t: 'settings', settings: { ...DEFAULT_SETTINGS, floor: -200, bagLimit: null, blindNilDeficit: null } })
+
+  await user.selectOptions(screen.getByLabelText('Bag penalty'), 'On')
+  expect(send).toHaveBeenCalledWith({ t: 'settings', settings: { ...DEFAULT_SETTINGS, floor: null, bagLimit: 10, blindNilDeficit: null } })
+
+  await user.selectOptions(screen.getByLabelText('Who can go blind nil'), 'A team trailing by…')
+  expect(send).toHaveBeenCalledWith({ t: 'settings', settings: { ...DEFAULT_SETTINGS, floor: null, bagLimit: null, blindNilDeficit: 200 } })
+
+  cleanup()
+  const active = show('ann', lobby4({ ...DEFAULT_SETTINGS, floor: -200 }))
+  const amount = screen.getByLabelText<HTMLInputElement>('Losing score amount')
+  expect(amount.value).toBe('200')
+  expect(amount.previousSibling?.textContent).toBe('-')
+  expect(amount.getAttribute('inputmode')).toBe('numeric')
+  await active.user.clear(amount)
+  await active.user.type(amount, '350{Enter}')
+  expect(active.send).toHaveBeenCalledWith({ t: 'settings', settings: { ...DEFAULT_SETTINGS, floor: -350 } })
 })
 
 test('settings that do not apply are hidden', () => {

@@ -279,7 +279,8 @@ test('every bot screen fits every screen', async ({ browser }) => {
 test('the hand summary and game end fit every screen', async ({ browser }) => {
   const players = await openPlayers(browser, server, ['Ann', 'Bob', 'Christopher Lee', 'WWWWWWWWWWWWWWWW'])
   const ann = players[0]!
-  await ann.getByLabel('Winning score').selectOption('100')
+  await ann.getByLabel('Winning score').fill('100')
+  await ann.getByLabel('Winning score').press('Enter')
   await startGame(ann)
   await lookAll(players)
   await bidAll(players, [0, 5, 0, 5])

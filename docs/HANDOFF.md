@@ -21,6 +21,7 @@ Machine-specific connection details, live VM state, and release logs live in `do
 - **Code comments** branch (`code-comments`) added file headers and function descriptions with no behavioural change.
 - **Public repository release:** private ops notes live in gitignored `docs/LOCAL.md`, release logs in gitignored `docs/releases.md`, hardened `.gitignore`, `deploy/spades-auto-updates`, no hardcoded SSH host aliases, expanded `CLAUDE.md` privacy/security rules, strengthened `scripts/lib/private.ts`, bounded `rateLimiter`, per-IP and global table-creation caps, and `MemorySwapMax=100M` in `deploy/spades.service`.
 - **Scripts & deterministic checks** (`deterministic-scripts` branch): added `scripts/doctor.ts`, `scripts/pull-backup.ts`, `test/deploy/update.test.ts` (including rollback verification), and `.github/workflows/ci.yml`; separated `nightly` and `deploy` backup retention in `deploy/backup.ts` and `deploy/update.sh`; extended `.githooks/pre-commit` (branch and noreply-email guards) and added `.githooks/commit-msg`; extended `check-private` (commit messages + staged filenames), `verify` (private check, shell syntax, failing Playwright test names), `release` (deploy-file hash drift, DB change warning, backup freshness, timers, public `build-id.txt`), `audit-game` (trade-count checks, restart tracking, warning breakdown, `--redact`), `shots` (`--seed`, `--compare`), and `test/sim/run.ts` (`cli.ts` validation, `--help`, `--min-win-rate`).
+- **Numeric table rule inputs** (`numeric-rule-inputs` branch): replaced numeric rule dropdowns with `inputMode="numeric"` text inputs committing on blur or Enter, added hybrid controls for Losing score (fixed `-` prefix), Bag penalty (`Off` / `Every [field] bags`), and Who can go blind nil (`Anyone` / `A team trailing by [field] or more`, default `200`), and relaxed `settingsSchema` step checks to allow any whole number within shared `SETTING_LIMITS` (widening `blindNilDeficit` to `1`–`1000` or `null`).
 - `References/` is deliberately ignored and never committed (contains cardgames.io reference artwork).
 
 ## Next step
@@ -84,6 +85,7 @@ Made by the user on 2026-12-18 / 2026-12-19:
 - Bid box sits above the hand; nothing on screen may shift; sit from the seat itself; values in both card corners.
 - Court cards and suits use Nicu Buculei's CC0 "White deck" from OpenClipart (`src/client/art/cards/LICENSE.md`).
 - Preparing repo for public visibility: keep private ops notes in gitignored `docs/LOCAL.md` and `docs/releases.md`, no LICENSE file for now, per-IP and global caps for table creation (no invite code).
+- Numeric table rules use typed numeric-keypad inputs committing on blur/Enter (Option B), any whole number within sensible bounds (`SETTING_LIMITS`), and a fixed `-` prefix for Losing score.
 
 ## Findings worth keeping
 
