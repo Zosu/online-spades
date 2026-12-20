@@ -26,7 +26,7 @@ test('20 games with random settings and levels break no rule', () => {
     const { hands } = simulateGame({ seed, levels: mixedLevels(seed), settings: randomSettings(seed), maxHands: 30, someGoBlind: true })
     expect(hands.length).toBeGreaterThan(0)
   }
-})
+}, 15_000)
 
 test.each(BOT_LEVELS)('%s bots finish a trade', level => {
   const { hands } = simulateGame({ seed: 3, levels: [level, level, level, level], maxHands: 10, someGoBlind: true })

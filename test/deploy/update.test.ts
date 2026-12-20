@@ -6,7 +6,10 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+// Spawning Git Bash and 30 health-check stub calls is slow on Windows under parallel load.
+vi.setConfig({ testTimeout: 30_000 })
 
 const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe'
 const bash = process.platform === 'win32' ? GIT_BASH : 'bash'

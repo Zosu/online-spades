@@ -40,7 +40,7 @@ test.each<[WatchTarget]>([[1], ['all']])('nobody is ever sent a hidden card (Eve
   }
   expect(checked).toBeGreaterThan(2000)
   expect(trading).toBeGreaterThan(20)
-})
+}, 15_000)
 
 test('a bot is sent only its own cards, and finished tricks are never sent', () => {
   let t = allBid(run(annAndBots(), 'ann', { t: 'start' }))

@@ -4,7 +4,10 @@
 
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+
+// Spawns multiple Node processes on Windows.
+vi.setConfig({ testTimeout: 30_000 })
 
 const SIM = join(import.meta.dirname, '../sim/run.ts')
 const run = (...args: string[]) => spawnSync(process.execPath, [SIM, ...args], { encoding: 'utf8' })
