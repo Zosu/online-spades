@@ -89,9 +89,9 @@ sudo /opt/spades/deploy/update.sh </dev/null`, 10 * 60_000)
     details() {
       const facts = ask(`
 echo "restarts=$(systemctl show spades -p NRestarts --value)"
-latest=$(sudo ls -t /var/lib/spades/backups/*.db 2>/dev/null | head -1 || true)
-echo "backup=$(if [ -n "$latest" ]; then basename "$latest"; fi)"
-echo "backupepoch=$(if [ -n "$latest" ]; then sudo stat -c %Y "$latest"; fi)"
+latest=$(sudo ls -1t /var/lib/spades/backups 2>/dev/null | grep -E '\\.db$' | head -1 || true)
+echo "backup=$latest"
+echo "backupepoch=$(if [ -n "$latest" ]; then sudo stat -c %Y "/var/lib/spades/backups/$latest"; fi)"
 echo "buildid=$(sudo cat /opt/spades/dist/build-id.txt 2>/dev/null || true)"
 echo "backuptimer=$(systemctl is-active spades-backup.timer || true)"
 echo "nodetimer=$(systemctl is-active spades-node-check.timer || true)"

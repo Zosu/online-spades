@@ -55,8 +55,8 @@ async function main(): Promise<number> {
   const kind = values.kind as string
   if (!['any', 'nightly', 'deploy'].includes(kind)) throw new UsageError('--kind must be any, nightly, or deploy.')
   const host = requireHost(values.host as string)
-  const pattern = kind === 'nightly' ? 'spades-2*.db' : kind === 'deploy' ? 'spades-deploy-*.db' : 'spades-*.db'
-  const { code, output, errors } = runOnVm(host, `set -eu\nlatest=$(sudo ls -1t /var/lib/spades/backups/${pattern} 2>/dev/null | head -1)\nbasename "$latest"`)
+  const regex = kind === 'nightly' ? '^spades-2.*\\.db$' : kind === 'deploy' ? '^spades-deploy-.*\\.db$' : '^spades-.*\\.db$'
+  const { code, output, errors } = runOnVm(host, `set -eu\nlatest=$(sudo ls -1t /var/lib/spades/backups 2>/dev/null | grep -E '${regex}' | head -1 || true)\nprintf '%s' "$latest"`)
   const name = output.trim()
   if (code !== 0 || !name) throw new Problem(`No matching backup found on ${host}: ${errors.trim() || 'folder is empty'}`)
   if (!isSafeBackupName(name)) throw new Problem(`Unexpected backup filename from ${host}: ${name}`)
