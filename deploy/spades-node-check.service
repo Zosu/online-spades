@@ -1,0 +1,7 @@
+[Unit]
+Description=Restart Spades if Node has been updated
+
+[Service]
+Type=oneshot
+# Linux marks a running program's file as deleted once an update has replaced it.
+ExecStart=/bin/sh -c 'case "$$(readlink /proc/$$(systemctl show spades -p MainPID --value)/exe)" in *"(deleted)") echo "Node was updated, restarting Spades"; systemctl try-restart spades ;; *) echo "Nothing to do" ;; esac'

@@ -1,0 +1,26 @@
+[Unit]
+Description=Spades
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=spades
+WorkingDirectory=/opt/spades
+ExecStart=/usr/bin/node src/server/main.ts
+Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1 DATA_DIR=/var/lib/spades
+StateDirectory=spades
+# The database holds everyone's player codes.
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=2
+# Limits RAM and swap so a runaway game restarts instead of slowing the whole VM down.
+MemoryMax=500M
+MemorySwapMax=100M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

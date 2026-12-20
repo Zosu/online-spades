@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up the Spades database
+
+[Service]
+Type=oneshot
+User=spades
+WorkingDirectory=/opt/spades
+ExecStart=/usr/bin/node deploy/backup.ts /var/lib/spades/spades.db /var/lib/spades/backups
+StateDirectory=spades
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

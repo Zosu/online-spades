@@ -1,0 +1,6 @@
+# SITE_HOST comes from /etc/caddy/spades.env, so the real name stays out of the repository.
+{$SITE_HOST} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3000
+}

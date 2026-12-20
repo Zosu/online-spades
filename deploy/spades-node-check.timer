@@ -1,0 +1,8 @@
+[Unit]
+Description=Check every day whether Spades needs a restart for a Node update
+
+[Timer]
+OnCalendar=*-*-* 09:10:00
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+// Copy to /etc/apt/apt.conf.d/. Adds to Ubuntu's automatic updates, which only cover Ubuntu's own packages.
+Unattended-Upgrade::Origins-Pattern {
+	"site=deb.nodesource.com";
+	"origin=cloudsmith/caddy/stable";
+	"site=pkgs.tailscale.com";
+};
+// Restart the VM only when an update needs it. The time is the VM's own, which is UTC.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "09:00";

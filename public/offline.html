@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+  Shown by the service worker (sw.js) when the server can't be reached. It is saved on the device in
+  advance, so it must not need any other file. It reloads itself every 10 seconds.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="10" />
+    <title>Spades</title>
+    <style>
+      body { display: grid; place-content: center; justify-items: center; gap: 12px; min-height: 100vh; margin: 0; padding: 16px; background: #262121; color: #fff; font: 16px/1.45 Arial, sans-serif; text-align: center; }
+      a { padding: 12px 20px; border-radius: 5px; background: #ffb13d; color: #221a17; font-weight: bold; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Can't reach Spades</h1>
+    <p>Check your connection. Your seat and your cards are safe, and this page keeps trying.</p>
+    <a href="">Try again</a>
+  </body>
+</html>
