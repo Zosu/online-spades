@@ -9,7 +9,7 @@
 import { connect } from 'node:net'
 import { Problem, readOptions, ROOT, runMain, UsageError, VERIFY_DIR } from './lib/cli.ts'
 import type { Live } from './lib/release.ts'
-import { release } from './lib/release.ts'
+import { DEPLOY_TARGETS, release } from './lib/release.ts'
 import { loadVerification } from './lib/verification.ts'
 import { DEFAULT_HOST, readFacts, requireHost, runOnVm } from './lib/vm.ts'
 
@@ -51,18 +51,28 @@ function liveSite(host: string): Live {
     return readFacts(output)
   }
   return {
-    /** Asks the VM what it is running, whether its services are up, and who is connected. */
+    /** Asks the VM what it is running, whether its services are up, who is connected, and live deploy-file hashes. */
     status() {
+      const hashChecks = DEPLOY_TARGETS.map(({ repo, live }) =>
+        `if [ -f ${live} ]; then printf '%s:%s;' '${repo}' "$(sudo sha256sum ${live} | awk '{print $1}')"; fi`).join('\n')
       const facts = ask(`
 echo "commit=$(sudo git -C /opt/spades rev-parse HEAD)"
 echo "spades=$(systemctl is-active spades || true)"
 echo "caddy=$(systemctl is-active caddy || true)"
 ${COUNT}
 echo "connections=$connections"
-echo "host=$(sudo sed -n 's/^SITE_HOST=//p' /etc/caddy/spades.env)"`)
+echo "host=$(sudo sed -n 's/^SITE_HOST=//p' /etc/caddy/spades.env)"
+echo "deployhash=$(${hashChecks})"`)
+      const deployHashes = Object.fromEntries(
+        (facts.deployhash ?? '').split(';').filter(Boolean).map(pair => {
+          const idx = pair.indexOf(':')
+          return [pair.slice(0, idx), pair.slice(idx + 1)]
+        }),
+      )
       return {
         commit: facts.commit ?? '', host: facts.host ?? '', connections: Number(facts.connections),
         stopped: ['spades', 'caddy'].filter(name => facts[name] !== 'active'),
+        deployHashes,
       }
     },
     /** Counts connections and updates in one SSH call, so that nobody can join in between. */
@@ -79,10 +89,28 @@ sudo /opt/spades/deploy/update.sh </dev/null`, 10 * 60_000)
     details() {
       const facts = ask(`
 echo "restarts=$(systemctl show spades -p NRestarts --value)"
-echo "backup=$(sudo ls -t /var/lib/spades/backups | head -1)"
+latest=$(sudo ls -t /var/lib/spades/backups/*.db 2>/dev/null | head -1 || true)
+echo "backup=$(if [ -n "$latest" ]; then basename "$latest"; fi)"
+echo "backupepoch=$(if [ -n "$latest" ]; then sudo stat -c %Y "$latest"; fi)"
+echo "buildid=$(sudo cat /opt/spades/dist/build-id.txt 2>/dev/null || true)"
+echo "backuptimer=$(systemctl is-active spades-backup.timer || true)"
+echo "nodetimer=$(systemctl is-active spades-node-check.timer || true)"
 echo "building=$(pgrep -cu spades-build || true)"
 echo "integrity=$(sudo node -e 'const { DatabaseSync } = require("node:sqlite"); console.log(new DatabaseSync("/var/lib/spades/spades.db", { readOnly: true }).prepare("PRAGMA integrity_check").get().integrity_check)' 2>/dev/null)"`)
-      return { restarts: facts.restarts ?? '?', backup: facts.backup ?? '', integrity: facts.integrity ?? 'no answer', buildProcesses: Number(facts.building) }
+      const timersStopped = [
+        facts.backuptimer === 'active' ? null : 'spades-backup.timer',
+        facts.nodetimer === 'active' ? null : 'spades-node-check.timer',
+      ].filter((name): name is string => name !== null)
+      const epoch = facts.backupepoch ? Number(facts.backupepoch) : undefined
+      return {
+        restarts: facts.restarts ?? '?',
+        backup: facts.backup ?? '',
+        backupEpoch: epoch !== undefined && Number.isFinite(epoch) ? epoch : undefined,
+        buildId: facts.buildid || undefined,
+        timersStopped,
+        integrity: facts.integrity ?? 'no answer',
+        buildProcesses: Number(facts.building),
+      }
     },
     publicProblems,
   }
@@ -93,7 +121,7 @@ echo "integrity=$(sudo node -e 'const { DatabaseSync } = require("node:sqlite");
  *
  * @returns What is wrong, never naming the host.
  */
-async function publicProblems(host: string): Promise<string[]> {
+async function publicProblems(host: string, expectedBuildId?: string): Promise<string[]> {
   if (!/^[a-z0-9.-]+$/i.test(host)) return ['the VM did not say what its hostname is']
   const problems: string[] = []
   /** Fetches an address, giving up after 20 seconds. */
@@ -102,7 +130,7 @@ async function publicProblems(host: string): Promise<string[]> {
   const attempt = async (what: string, test: () => Promise<boolean>) => {
     if (!await test().catch(() => false)) problems.push(what)
   }
-  await Promise.all([
+  const checks = [
     // fetch also refuses a certificate that is not valid.
     attempt('the page or its files do not load over HTTPS', async () => {
       const page = await load(`https://${host}/`)
@@ -113,7 +141,14 @@ async function publicProblems(host: string): Promise<string[]> {
     attempt('HTTP does not lead to HTTPS', async () =>
       (await load(`http://${host}/`, { redirect: 'manual' })).headers.get('location')?.startsWith('https://') ?? false),
     attempt('port 3000 can be reached from outside', async () => !await canConnect(host, 3000)),
-  ])
+  ]
+  if (expectedBuildId) {
+    checks.push(attempt('the public build-id does not match the installed build', async () => {
+      const res = await load(`https://${host}/build-id.txt`)
+      return res.ok && (await res.text()).trim() === expectedBuildId
+    }))
+  }
+  await Promise.all(checks)
   return problems
 }
 

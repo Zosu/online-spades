@@ -16,8 +16,9 @@ import {
 
 /** The folder for the pictures, set by scripts/shots.ts. */
 const OUT = process.env.SHOTS_DIR!
+const SEED = Number(process.env.SHOTS_SEED || 1)
 let server: TestServer
-test.beforeEach(async () => { server = await startServer() })
+test.beforeEach(async () => { server = await startServer(SEED) })
 test.afterEach(({ browser }) => cleanUp(browser, server))
 
 /** Photographs a page at every tested size. The name starts with a number, which sets its place in the gallery. */

@@ -20,6 +20,8 @@
     "shots": "node scripts/shots.ts",
     "audit-game": "node scripts/audit-game.ts",
     "release": "node scripts/release.ts",
+    "pull-backup": "node scripts/pull-backup.ts",
+    "doctor": "node scripts/doctor.ts",
     "check-private": "node scripts/check-private.ts --all",
     "hooks": "git config core.hooksPath .githooks"
   },

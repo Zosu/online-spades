@@ -19,7 +19,7 @@ main() {
   git -C "$NEW" branch --quiet --set-upstream-to "$(git -C "$APP" rev-parse --abbrev-ref '@{upstream}')"
   "$NEW/deploy/build.sh" "$NEW"
 
-  systemctl start spades-backup.service
+  (umask 077 && runuser -u spades -- /usr/bin/node "$NEW/deploy/backup.ts" /var/lib/spades/spades.db /var/lib/spades/backups --kind deploy)
   rm -rf "$OLD"
   mv "$APP" "$OLD"
   mv "$NEW" "$APP"

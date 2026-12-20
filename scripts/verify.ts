@@ -6,10 +6,12 @@
  * docs/testing.md.
  */
 
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { git, packageCommand, positiveInteger, Problem, readOptions, ROOT, runMain, runNode, VERIFY_DIR } from './lib/cli.ts'
+import { findBash } from './lib/doctor.ts'
 import type { Step } from './lib/verification.ts'
 import { saveVerification, shards } from './lib/verification.ts'
 
@@ -70,11 +72,35 @@ async function firefoxFolder(log: string): Promise<NodeJS.ProcessEnv> {
   return existsSync(BROWSER_COPY) && await starts(copy) ? copy : {}
 }
 
-/** A step that runs the browser tests in the browsers named. */
-const playwright = (browsers: string[], env?: NodeJS.ProcessEnv) => program(
-  [packageCommand('@playwright/test', 'playwright'), 'test', '--trace', 'off', ...browsers.map(b => `--project=${b}`)],
-  /^\s+(\d+ (?:passed|failed|flaky|skipped|did not run)\b)/gm, env,
-)
+/** A step that runs the browser tests in the browsers named, including failing test titles on failure. */
+const playwright = (browsers: string[], env?: NodeJS.ProcessEnv) => async (log: string): Promise<Outcome> => {
+  const { code, output } = await runNode(
+    [packageCommand('@playwright/test', 'playwright'), 'test', '--trace', 'off', ...browsers.map(b => `--project=${b}`)], log, env,
+  )
+  const plain = output.replace(/\u001b\[[0-9;]*m/g, '')
+  const counts = [...plain.matchAll(/^\s+(\d+ (?:passed|failed|flaky|skipped|did not run)\b)/gm)].map(m => m[1]!.trim()).join(', ') || 'no result printed'
+  const failed = code === 0 ? [] : [...plain.matchAll(/^\s+\d+\) \[([^\]]+)\] › (.+)$/gm)].map(m => `[${m[1]}] ${m[2]}`).slice(0, 5)
+  return { passed: code === 0, detail: failed.length ? `${counts} (${failed.join('; ')})` : counts }
+}
+
+/** Checks shell syntax (`bash -n`) for deploy scripts and Git hooks when bash is available. */
+async function shellSyntax(log: string): Promise<Outcome> {
+  const bash = findBash()
+  if (spawnSync(bash, ['-c', 'true']).status !== 0) {
+    writeFileSync(log, 'bash not available; skipped shell syntax check.\n')
+    return { passed: true, detail: 'skipped (bash not found)' }
+  }
+  const files = ['deploy/build.sh', 'deploy/update.sh', '.githooks/pre-commit', '.githooks/commit-msg'].filter(f => existsSync(join(ROOT, f)))
+  const lines: string[] = []
+  let ok = true
+  for (const file of files) {
+    const res = spawnSync(bash, ['-n', join(ROOT, file)], { encoding: 'utf8' })
+    lines.push(`${res.status === 0 ? 'ok' : 'FAIL'} ${file}${res.stderr ? `: ${res.stderr.trim()}` : ''}`)
+    if (res.status !== 0) ok = false
+  }
+  writeFileSync(log, `${lines.join('\n')}\n`)
+  return { passed: ok, detail: ok ? `${files.length} scripts ok` : 'syntax error' }
+}
 
 /** Plays simulated games in several processes at once. It passes only if every game was accounted for. */
 async function simulate(games: number, log: string): Promise<Outcome> {
@@ -124,6 +150,8 @@ async function main(): Promise<number> {
       step('Type check', program([packageCommand('typescript', 'tsc'), '--noEmit'])),
       step('Unit tests', program([packageCommand('vitest', 'vitest'), 'run'], /^\s+Tests\s+(.+)$/gm)),
       step('Build', program([packageCommand('vite', 'vite'), 'build'])),
+      step('Private details', program(['scripts/check-private.ts', '--all'])),
+      step('Shell syntax', shellSyntax),
     ])
     if (!quick && steps.every(s => s.passed)) {
       steps.push(await step('Chromium and WebKit', playwright(['chromium', 'webkit'])))

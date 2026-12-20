@@ -20,6 +20,7 @@ Machine-specific connection details, live VM state, and release logs live in `do
 - **Compact message menu** and **dialog focus** and **bubble fade** fixes are merged into `main`.
 - **Code comments** branch (`code-comments`) added file headers and function descriptions with no behavioural change.
 - **Public repository release:** private ops notes live in gitignored `docs/LOCAL.md`, release logs in gitignored `docs/releases.md`, hardened `.gitignore`, `deploy/spades-auto-updates`, no hardcoded SSH host aliases, expanded `CLAUDE.md` privacy/security rules, strengthened `scripts/lib/private.ts`, bounded `rateLimiter`, per-IP and global table-creation caps, and `MemorySwapMax=100M` in `deploy/spades.service`.
+- **Scripts & deterministic checks** (`deterministic-scripts` branch): added `scripts/doctor.ts`, `scripts/pull-backup.ts`, `test/deploy/update.test.ts` (including rollback verification), and `.github/workflows/ci.yml`; separated `nightly` and `deploy` backup retention in `deploy/backup.ts` and `deploy/update.sh`; extended `.githooks/pre-commit` (branch and noreply-email guards) and added `.githooks/commit-msg`; extended `check-private` (commit messages + staged filenames), `verify` (private check, shell syntax, failing Playwright test names), `release` (deploy-file hash drift, DB change warning, backup freshness, timers, public `build-id.txt`), `audit-game` (trade-count checks, restart tracking, warning breakdown, `--redact`), `shots` (`--seed`, `--compare`), and `test/sim/run.ts` (`cli.ts` validation, `--help`, `--min-win-rate`).
 - `References/` is deliberately ignored and never committed (contains cardgames.io reference artwork).
 
 ## Next step
@@ -116,7 +117,7 @@ Made by the user on 2026-12-18 / 2026-12-19:
 
 ## Known problems and things not checked
 
-- Left from review: each update uses up one of the 7 nightly backup slots; a page opened during the second or two of a restart shows a bare error; two settings changed within one round trip to the server can undo the first.
+- Left from review: a page opened during the second or two of a restart shows a bare error; two settings changed within one round trip to the server can undo the first.
 - From the security audit, left as design choices:
   - A seated player can watch an opponent's hand with a second profile.
   - Nobody can remove a connected person from a table.
@@ -125,4 +126,4 @@ Made by the user on 2026-12-18 / 2026-12-19:
 - Trading rollback: a hand caught mid-trade can only be ended by the host (End game); tables saved before trading show it Off until a setting changes.
 - Bots: if the only person playing leaves for good and the only spectator has seen cards, the table waits until return or 7-day cleanup.
 - Bots: no live-connection test of "Let a bot play" arriving just after reconnect.
-- Not checked: real phones, installing to a home screen, updating or restarting during a live game, and `deploy/update.sh` rollback after a failed start.
+- Not checked: real phones, installing to a home screen, updating or restarting during a live game, and `deploy/update.sh` rollback on the real VM (stubbed rollback test added in `test/deploy/update.test.ts`).

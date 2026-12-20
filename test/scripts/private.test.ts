@@ -82,3 +82,27 @@ test('explains itself, and refuses unknown options', () => {
   expect(check('--help').stdout).toContain('--staged')
   expect(check('--stagged').status).toBe(2)
 })
+
+test('checks commit messages and catches private details in --message and --range', () => {
+  const msgFile = join(dir, 'COMMIT_EDITMSG')
+  writeFileSync(msgFile, `update docs\n${HOST}\n# ignored comment ${ADDRESS}\n`)
+  const msg = check('--message', msgFile)
+  expect([msg.status, msg.stderr.includes('commit message:2'), msg.stderr.includes(HOST)]).toEqual([1, true, false])
+
+  writeFileSync(msgFile, `clean message\n# ignored ${ADDRESS}\n`)
+  expect(check('--message', msgFile).status).toBe(0)
+
+  writeFileSync(join(dir, 'clean.txt'), 'ok\n')
+  git('add', 'clean.txt')
+  git('commit', '-qm', `mention ${HOST}`)
+  const ranged = check('--range', 'HEAD~1..HEAD')
+  expect([ranged.status, ranged.stderr.includes('message:1'), ranged.stderr.includes(HOST)]).toEqual([1, true, false])
+})
+
+test('catches staged filenames containing private terms', () => {
+  const bad = `${HOST}.md`
+  writeFileSync(join(dir, bad), 'clean body\n')
+  git('add', bad)
+  const { status, stderr } = check('--staged')
+  expect([status, stderr.includes('filename'), stderr.includes(HOST)]).toEqual([1, true, false])
+})

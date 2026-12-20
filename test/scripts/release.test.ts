@@ -153,5 +153,25 @@ test('files that need copying by hand are pointed out', async () => {
   expect(said.join('\n')).toContain('copy these to the VM by hand, as docs/deploy.md describes: deploy/spades.service')
 })
 
+test('detects deploy file drift by hash and warns on database changes', async () => {
+  verification = passedFor(save('src/server/db.ts', 'export {}', 'touch db'))
+  status.deployHashes = { 'deploy/spades.service': '0'.repeat(64) }
+  mkdirSync(join(work, 'deploy'), { recursive: true })
+  writeFileSync(join(work, 'deploy/spades.service'), '[Unit]\n')
+  expect(await go(false)).toBe(true)
+  const out = said.join('\n')
+  expect(out).toContain('deploy/spades.service')
+  expect(out).toContain('src/server/db.ts changed')
+})
+
+test('checks backup freshness and active timers after updating', async () => {
+  const staleEpoch = Math.floor(new Date('2026-12-19T03:00:00Z').getTime() / 1000)
+  details = { ...details, backupEpoch: staleEpoch, timersStopped: ['spades-backup.timer'] }
+  expect(await go()).toBe(false)
+  const out = said.join('\n')
+  expect(out).toContain('a fresh backup was made')
+  expect(out).toContain('spades-backup.timer not active')
+})
+
 test('reads facts from the VM and ignores other output', () =>
   expect(readFacts('Welcome!\ncommit=abc\nhost=a=b\r\nWarning: x=y z\n')).toEqual({ commit: 'abc', host: 'a=b' }))

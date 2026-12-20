@@ -1,3 +1,21 @@
 #!/bin/sh
-# Stops a commit that contains private details. Turn it on with: npm run hooks
+# Guards commits: branch check, GitHub noreply email, and private details.
+# Turn it on with: npm run hooks
+set -eu
+
+branch=$(git symbolic-ref --quiet --short HEAD || true)
+if [ "$branch" = "main" ] && [ "${SPADES_ALLOW_MAIN:-0}" != "1" ]; then
+  echo "Refusing direct commit to main. Use a branch, or set SPADES_ALLOW_MAIN=1 if releasing." >&2
+  exit 1
+fi
+
+email=$(git config --get user.email || true)
+case "$email" in
+  *@users.noreply.github.com) ;;
+  *)
+    echo "Refusing commit: git config user.email must be a GitHub noreply address (@users.noreply.github.com)." >&2
+    exit 1
+    ;;
+esac
+
 exec node scripts/check-private.ts --staged

@@ -7,6 +7,7 @@
  * It can be run again after stopping partway. A branch that is already merged is not merged twice.
  */
 
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { privateInRange } from '../check-private.ts'
@@ -22,9 +23,22 @@ export interface LiveStatus {
   connections: number
   /** The public hostname. Never print it or write it to a file. */
   host: string
+  /** Optional SHA-256 hashes of live systemd/Caddy/apt config files, keyed by repo-relative path. */
+  deployHashes?: Record<string, string>
 }
 /** Signs of trouble to look for after an update. */
-export interface LiveDetails { restarts: string; backup: string; integrity: string; buildProcesses: number }
+export interface LiveDetails {
+  restarts: string
+  backup: string
+  integrity: string
+  buildProcesses: number
+  /** Optional Unix timestamp (seconds) of the newest backup file. */
+  backupEpoch?: number
+  /** Optional contents of `/opt/spades/dist/build-id.txt`. */
+  buildId?: string
+  /** Optional timers that should be active but are not. */
+  timersStopped?: string[]
+}
 
 /** Everything that happens outside this computer's copy of the project, so that tests can stand in for it. */
 export interface Live {
@@ -33,7 +47,7 @@ export interface Live {
   update(): 'updated' | 'in use'
   details(): LiveDetails
   /** Looks at the site from outside. Returns what is wrong. */
-  publicProblems(host: string): Promise<string[]>
+  publicProblems(host: string, expectedBuildId?: string): Promise<string[]>
 }
 
 /** What a release needs to know. */
@@ -54,6 +68,30 @@ const RELEASES = 'docs/releases.md'
 export const MARKER = '<!-- npm run release adds entries below this line -->'
 /** Changes here do not reach the VM by updating the site. */
 const NEEDS_COPYING = /^deploy\/(?:.*\.(?:service|timer)|Caddyfile|spades-auto-updates)$/
+/** Deploy files whose live VM copies are compared by SHA-256 hash. */
+export const DEPLOY_TARGETS: readonly { repo: string; live: string }[] = [
+  { repo: 'deploy/spades.service', live: '/etc/systemd/system/spades.service' },
+  { repo: 'deploy/spades-backup.service', live: '/etc/systemd/system/spades-backup.service' },
+  { repo: 'deploy/spades-backup.timer', live: '/etc/systemd/system/spades-backup.timer' },
+  { repo: 'deploy/spades-node-check.service', live: '/etc/systemd/system/spades-node-check.service' },
+  { repo: 'deploy/spades-node-check.timer', live: '/etc/systemd/system/spades-node-check.timer' },
+  { repo: 'deploy/Caddyfile', live: '/etc/caddy/Caddyfile' },
+  { repo: 'deploy/spades-auto-updates', live: '/etc/apt/apt.conf.d/spades-auto-updates' },
+]
+/** Maximum allowed age of the newest backup after an update runs. */
+const MAX_BACKUP_AGE_SECONDS = 10 * 60
+
+/** Repo files under `DEPLOY_TARGETS` whose normalized SHA-256 differs from the VM copy. */
+function driftedDeployFiles(cwd: string, remote: Record<string, string> | undefined): string[] {
+  if (!remote) return []
+  return DEPLOY_TARGETS.flatMap(({ repo }) => {
+    const file = join(cwd, repo)
+    const remoteHash = remote[repo]
+    if (!existsSync(file) || !remoteHash) return []
+    const localHash = createHash('sha256').update(readFileSync(file, 'utf8').replaceAll('\r\n', '\n')).digest('hex')
+    return localHash === remoteHash ? [] : [repo]
+  })
+}
 
 /** Releases a branch: merge, push, update the site, check it, record it. Returns whether all went well. */
 export async function release({ cwd, branch, yes, live, verification, say, now = () => new Date() }: Options): Promise<boolean> {
@@ -101,9 +139,10 @@ export async function release({ cwd, branch, yes, live, verification, say, now =
     return true
   }
   const commits = run('log', '--reverse', '--format=%h %s', `${before.commit}..${head}`).split('\n').filter(Boolean)
-  const byHand = differs.filter(f => NEEDS_COPYING.test(f))
+  const byHand = [...new Set([...differs.filter(f => NEEDS_COPYING.test(f)), ...driftedDeployFiles(cwd, before.deployHashes)])]
   say(`\nFrom ${before.commit.slice(0, 7)} to ${head.slice(0, 7)}, ${commits.length} commits:`)
   commits.forEach(c => say(`  ${c}`))
+  if (differs.includes('src/server/db.ts')) say('\nNote: src/server/db.ts changed. Double-check migration and rollback compatibility before releasing.')
   if (byHand.length > 0) say(`\nAfterwards, copy these to the VM by hand, as docs/deploy.md describes: ${byHand.join(', ')}`)
   if (!yes) {
     say('\nReady. Nothing has been changed. To release, run the same command again with --yes.')
@@ -132,9 +171,14 @@ export async function release({ cwd, branch, yes, live, verification, say, now =
   check('the services are running', after.stopped.length > 0 && `${after.stopped.join(' and ')} not running`)
   check('it started without crashing', details.restarts !== '0' && `restarted ${details.restarts} times`)
   check('the database is intact', details.integrity !== 'ok' && details.integrity)
-  check('a backup was made', !details.backup && 'none found')
+  const backupAge = details.backupEpoch === undefined ? null : Math.floor(now().getTime() / 1000) - details.backupEpoch
+  check('a fresh backup was made', !details.backup ? 'none found'
+    : backupAge !== null && backupAge > MAX_BACKUP_AGE_SECONDS ? `newest backup is ${Math.round(backupAge / 60)}m old` : false)
+  if (details.timersStopped !== undefined) {
+    check('the timers are active', details.timersStopped.length > 0 && `${details.timersStopped.join(' and ')} not active`)
+  }
   check('the build left nothing running', details.buildProcesses > 0 && `${details.buildProcesses} processes`)
-  const outside = await live.publicProblems(after.host)
+  const outside = await live.publicProblems(after.host, details.buildId)
   check('it works from outside', outside.length > 0 && outside.join('; '))
 
   record(cwd, entry({ when: now(), from: before.commit, to: head, commits, seconds, backup: details.backup, problems }))

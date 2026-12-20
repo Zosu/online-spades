@@ -16,7 +16,8 @@ Looks for private details that must never be committed: the server's address, it
 hostname, private keys and access tokens. It says where they are without repeating them.
 
   node scripts/check-private.ts --staged          what is about to be committed (the Git hook runs this)
-  node scripts/check-private.ts --range A..B      everything added by any commit in a range
+  node scripts/check-private.ts --message FILE    a commit message file (the commit-msg hook runs this)
+  node scripts/check-private.ts --range A..B      everything added by any commit in a range (and messages)
   node scripts/check-private.ts --all             every file in Git
 
 To look for anything else, list it in a file called .private-terms, one per line. Git ignores that file.
@@ -26,9 +27,36 @@ Exit code: 0 if nothing was found, 1 if something was, 2 if the command was used
 /** Options that make Git print only added lines, in a form `addedLines` can read. */
 const DIFF = ['--unified=0', '--no-color', '--no-ext-diff', '--text', '--diff-filter=d']
 
-/** The private details added in a range of commits, as "file:line: kind". Used by the release script too. */
+/** The private details in commit messages within a range, as "commit <short>:line: kind". */
+export function privateInMessages(cwd: string, range: string): string[] {
+  const raw = git(cwd, 'log', '--format=%x1e%h%x1f%B', range)
+  const lines: AddedLine[] = []
+  for (const record of raw.split('\x1e').filter(Boolean)) {
+    const sep = record.indexOf('\x1f')
+    if (sep === -1) continue
+    const short = record.slice(0, sep)
+    const body = record.slice(sep + 1)
+    body.split(/\r?\n/).forEach((text, i) => lines.push({ file: `commit ${short} message`, line: i + 1, text }))
+  }
+  return report(cwd, lines)
+}
+
+/** The private details added in a range of commits (diffs and commit messages), as "file:line: kind". Used by the release script too. */
 export function privateInRange(cwd: string, range: string): string[] {
-  return report(cwd, addedLines(git(cwd, '-c', 'core.quotePath=false', 'log', '--patch', '--format=', ...DIFF, range)))
+  const inDiff = report(cwd, addedLines(git(cwd, '-c', 'core.quotePath=false', 'log', '--patch', '--format=', ...DIFF, range)))
+  const inMessages = privateInMessages(cwd, range)
+  return [...new Set([...inDiff, ...inMessages])]
+}
+
+/** Staged file paths as pseudo-lines so filenames containing private terms are caught without repeating them. */
+function stagedPaths(cwd: string): AddedLine[] {
+  return git(cwd, '-c', 'core.quotePath=false', 'diff', '--cached', '--name-only', '-z', '--diff-filter=d')
+    .split('\0').filter(Boolean).map((text, i) => ({ file: `staged filename #${i + 1}`, line: 1, text }))
+}
+
+/** Non-comment lines of a commit message file. */
+function messageLines(file: string): AddedLine[] {
+  return readFileSync(file, 'utf8').split(/\r?\n/).flatMap((text, i) => (text.startsWith('#') ? [] : [{ file: 'commit message', line: i + 1, text }]))
 }
 
 /**
@@ -54,11 +82,17 @@ function everyLine(cwd: string): AddedLine[] {
 
 /** Checks what the options ask for. Returns 1 if anything private was found. */
 function main(): number {
-  const { values } = readOptions(HELP, { staged: { type: 'boolean' }, range: { type: 'string' }, all: { type: 'boolean' } })
-  if ([values.staged, values.range, values.all].filter(Boolean).length !== 1) throw new UsageError('Choose one of --staged, --range or --all.')
+  const { values } = readOptions(HELP, {
+    staged: { type: 'boolean' }, message: { type: 'string' }, range: { type: 'string' }, all: { type: 'boolean' },
+  })
+  if ([values.staged, values.message, values.range, values.all].filter(Boolean).length !== 1) {
+    throw new UsageError('Choose one of --staged, --message, --range or --all.')
+  }
   const cwd = git(process.cwd(), 'rev-parse', '--show-toplevel')
   const found = values.range ? privateInRange(cwd, values.range as string)
-    : report(cwd, values.all ? everyLine(cwd) : addedLines(git(cwd, '-c', 'core.quotePath=false', 'diff', '--cached', ...DIFF)))
+    : values.message ? report(cwd, messageLines(values.message as string))
+      : values.all ? report(cwd, everyLine(cwd))
+        : report(cwd, [...addedLines(git(cwd, '-c', 'core.quotePath=false', 'diff', '--cached', ...DIFF)), ...stagedPaths(cwd)])
   if (found.length === 0) return 0
   console.error(`Private details found. They must not be committed:\n${found.map(f => `  ${f}`).join('\n')}`)
   return 1

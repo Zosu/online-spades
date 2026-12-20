@@ -107,6 +107,7 @@ test('a table whose settings were never changed needs no note', () => {
 
 test('pauses, drops and events worth a look are counted, and double taps are not', () => {
   const result = audit(parseLog([
+    line(0, 'started url=http://127.0.0.1:3000 build=abc123 node=v24.0.0'),
     line(1, 'left table=ABCDE player=Ann#1 seat=0 code=1006 seconds=5'),
     line(6, 'paused table=ABCDE missing="0:disconnected 2:open"'),
     line(9, 'resumed table=ABCDE'),
@@ -115,8 +116,16 @@ test('pauses, drops and events worth a look are counted, and double taps are not
     line(12, 'client-error device="Some \\"odd\\" \\u{202e}thing" message="Script error." page=/'),
     'not a log line at all',
     line(13, 'Error: something from Node itself'),
+    line(14, 'stopped signal=SIGTERM'),
   ].join('\n')))
   expect(result.drops).toBe(1)
   expect(result.pauses).toMatchObject([{ seconds: 3, missing: '0:disconnected 2:open' }])
+  expect(result.restarts).toMatchObject([{ event: 'started', detail: 'abc123' }, { event: 'stopped', detail: 'SIGTERM' }])
   expect(result.warnings.map(w => w.event)).toEqual(['refused', 'client-error'])
+})
+
+test('mismatched trade counts are reported', async () => {
+  const lines = await playedHand()
+  const withoutTrade = lines.toSpliced(lines.findIndex(l => l.includes('type=trade')), 1)
+  expect(problems(withoutTrade)).toEqual([expect.stringContaining('1 cards were traded, but 2 were expected')])
 })

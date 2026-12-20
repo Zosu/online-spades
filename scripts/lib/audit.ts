@@ -32,6 +32,8 @@ export interface Audit {
   hands: HandReport[]
   /** Pauses, by table. */
   pauses: { table: string; at: number; seconds: number | null; missing: string }[]
+  /** Server start/stop events seen in the log. */
+  restarts: { at: number; event: 'started' | 'stopped'; detail: string }[]
   /** How often each kind of event that deserves a look happened. */
   warnings: Entry[]
   drops: number
@@ -82,11 +84,14 @@ interface Progress {
  */
 export function audit(entries: readonly Entry[]): Audit {
   const tables = new Map<string, Progress>()
-  const result: Audit = { hands: [], pauses: [], warnings: [], drops: 0, finished: [] }
+  const result: Audit = { hands: [], pauses: [], restarts: [], warnings: [], drops: 0, finished: [] }
   const limited = new Set<string>()
   for (const entry of entries) {
     const { at, event, fields } = entry
     const { table } = fields
+    if (event === 'started' || event === 'stopped') {
+      result.restarts.push({ at, event, detail: fields.build ?? fields.signal ?? '' })
+    }
     if (WARNINGS.has(event) && !(event === 'refused' && HARMLESS.has(fields.why ?? ''))) result.warnings.push(entry)
     if (event === 'left' && fields.code === '1006') result.drops++
     if (!table) continue
@@ -148,6 +153,13 @@ function checkHand(table: string, { at, fields }: Entry, t: Progress, linesMissi
     const bidList = [0, 1, 2, 3].map(s => t.bids.get(s) ?? 'none').join(' ')
     if (bidList !== bids) problems.push(`bids made were ${bidList}, but ${bids} was scored`)
     problems.push(...checkCards(t.plays, logged))
+    const blindPairs = (parsedBids[0]?.blind || parsedBids[2]?.blind ? 1 : 0) + (parsedBids[1]?.blind || parsedBids[3]?.blind ? 1 : 0)
+    if (t.settings) {
+      const expectedTrades = t.settings.blindNilTrade ? blindPairs * 2 : 0
+      if (t.trades !== expectedTrades) problems.push(`${t.trades} cards were traded, but ${expectedTrades} were expected`)
+    } else if (t.trades > blindPairs * 2 || t.trades % 2 !== 0) {
+      problems.push(`${t.trades} cards were traded, which does not match ${blindPairs} blind-nil pair(s)`)
+    }
   }
 
   if (!t.totals) {

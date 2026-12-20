@@ -61,6 +61,7 @@ test('players from before custom faces keep the face they had', () => {
     PRAGMA user_version = 1`)
   old.close()
   const db = openDb(file)
+  expect((db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check).toBe('ok')
   expect(getProfile(db, 'a')).toEqual({ id: 'a', name: 'Ann', face: PRESETS[3], code: 'ABCD2345' })
   const { profile } = createProfile(db, 'Bob', { kind: 'character', id: 'cat' })
   expect(getProfile(db, profile.id)?.face).toEqual({ kind: 'character', id: 'cat' })

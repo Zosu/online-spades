@@ -19,6 +19,7 @@ reports illegal plays, wrong winners and wrong scores, as well as drops, pauses 
   node scripts/audit-game.ts --since "2 days ago"      further back
   node scripts/audit-game.ts --table ABCDE             one table only
   node scripts/audit-game.ts --file saved.log          a saved log, from: journalctl -o short-iso-precise
+  node scripts/audit-game.ts --redact                  hide player names in the output
 
 It only reads. It needs SSH access to the VM. Pass --host NAME or set the SPADES_SSH_HOST variable
 to your alias in ~/.ssh/config. The log holds people's names, so treat what this prints as private
@@ -29,8 +30,14 @@ Exit code: 0 if no rule was broken, 1 if one was, 2 if the command was used wron
 /** A time as "YYYY-MM-DD HH:MM:SS", in UTC. */
 const time = (at: number) => new Date(at).toISOString().slice(0, 19).replace('T', ' ')
 
+/** Masks a player name while keeping the short id suffix for correlation. */
+const redactPlayer = (value: string) => {
+  const hash = value.lastIndexOf('#')
+  return hash >= 0 ? `player#${value.slice(hash + 1)}` : '[redacted]'
+}
+
 /** Prints the report and returns the exit code: 1 if any hand has a problem. */
-function print({ hands, pauses, warnings, drops, finished }: Audit): number {
+function print({ hands, pauses, restarts, warnings, drops, finished }: Audit, redact: boolean): number {
   const broken = hands.filter(h => h.problems.length > 0)
   const unchecked = hands.filter(h => h.notes.length > 0)
   for (const h of hands) {
@@ -42,17 +49,33 @@ function print({ hands, pauses, warnings, drops, finished }: Audit): number {
   console.log(`\nHands: ${hands.length}, of which ${broken.length} with problems and ${unchecked.length} not fully checked.`)
   const lengths = pauses.map(p => (p.seconds === null ? 'not resumed' : `${p.seconds}s`))
   console.log(`Broken connections: ${drops}. Pauses: ${pauses.length}${lengths.length ? ` (${lengths.join(', ')})` : ''}.`)
-  console.log(`Events worth a look: ${warnings.length}.`)
-  for (const w of warnings) console.log(`    ${time(w.at)}  ${w.event} ${Object.entries(w.fields).filter(([k]) => k !== 'device').map(([k, v]) => `${k}=${v}`).join(' ')}`.slice(0, 300))
+  if (restarts.length > 0) {
+    console.log(`Server restarts: ${restarts.map(r => `${r.event}${r.detail ? `(${r.detail})` : ''} at ${time(r.at)}`).join(', ')}.`)
+  }
+  const counts = new Map<string, number>()
+  for (const w of warnings) counts.set(w.event, (counts.get(w.event) ?? 0) + 1)
+  const breakdown = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join(', ')
+  console.log(`Events worth a look: ${warnings.length}${breakdown ? ` (${breakdown})` : ''}.`)
+  for (const w of warnings) {
+    const fields = Object.entries(w.fields)
+      .filter(([k]) => k !== 'device')
+      .map(([k, v]) => `${k}=${redact && k === 'player' ? redactPlayer(v) : v}`)
+      .join(' ')
+    console.log(`    ${time(w.at)}  ${w.event} ${fields}`.slice(0, 300))
+  }
   return broken.length > 0 ? 1 : 0
 }
 
 /** Reads the log from the VM or a file, then audits and prints it. */
 function main(): number {
   const { values } = readOptions(HELP, {
-    since: { type: 'string', default: '12 hours ago' }, table: { type: 'string' }, file: { type: 'string' }, host: { type: 'string', default: DEFAULT_HOST },
+    since: { type: 'string', default: '12 hours ago' },
+    table: { type: 'string' },
+    file: { type: 'string' },
+    host: { type: 'string', default: DEFAULT_HOST },
+    redact: { type: 'boolean', default: false },
   })
-  const { since, table, file, host } = values as { since: string; table?: string; file?: string; host: string }
+  const { since, table, file, host, redact } = values as { since: string; table?: string; file?: string; host: string; redact: boolean }
   // Both end up in a command on the VM.
   if (!/^[\w :.+-]+$/.test(since)) throw new UsageError('--since may contain only letters, numbers, spaces and : . + -')
   if (table && !/^[A-Z]{5}$/i.test(table)) throw new UsageError('--table must be a five-letter table code.')
@@ -66,7 +89,7 @@ function main(): number {
     text = output
   }
   const entries = parseLog(text)
-  return print(audit(table ? entries.filter(e => e.fields.table === table.toUpperCase()) : entries))
+  return print(audit(table ? entries.filter(e => e.fields.table === table.toUpperCase()) : entries), redact)
 }
 
 if (import.meta.main) await runMain(main)

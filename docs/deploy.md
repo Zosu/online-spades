@@ -121,13 +121,13 @@ This doesn't update the packages the game itself uses. Those change only when th
 
 ## Backups
 
-A copy is made every night in `/var/lib/spades/backups`, and the newest 7 are kept. They are on the same VM, so copy one elsewhere now and then. From your own computer, using a Mac or Linux terminal or **Git Bash** on Windows:
+A nightly copy is made in `/var/lib/spades/backups` (newest 7 kept). Pre-update backups made by `deploy/update.sh` use a separate `spades-deploy-` series (newest 5 kept), so frequent updates never push out a week of nightly backups. They are on the same VM, so copy one elsewhere now and then. From your own computer, in PowerShell or any other terminal:
 
-```bash
-ssh ubuntu@your-name.duckdns.org 'sudo sh -c "cat \$(ls /var/lib/spades/backups/*.db | tail -1)"' > spades-backup.db
+```powershell
+npm run pull-backup
 ```
 
-Don't use PowerShell or Command Prompt for this. Both can save a damaged file without any warning.
+This streams raw bytes straight to `data/backups/` (ignored by Git) and verifies `PRAGMA integrity_check` locally. (If copying manually with shell redirection instead, use Git Bash, macOS, or Linux — PowerShell and Command Prompt text redirection can corrupt binary files.)
 
 The backup contains everyone's player codes, so keep it private.
 
