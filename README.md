@@ -32,3 +32,5 @@ In PowerShell, set the variable first: `$env:COOKIE_SECURE = 'false'; npm run se
 | `npm run simulate -- --a hard --b medium` | Compares two bot strengths |
 
 The code is in `src/shared` (the rules), `src/server` and `src/client`.
+
+This project was created using AI tools
