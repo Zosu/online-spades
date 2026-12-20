@@ -5,9 +5,9 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { chromium, firefox, webkit } from '@playwright/test'
 import { git, readOptions, ROOT, runMain } from './lib/cli.ts'
 import { checkEnvironment, findBash } from './lib/doctor.ts'
 import { DEFAULT_HOST } from './lib/vm.ts'
@@ -27,36 +27,35 @@ function gitConfig(key: string): string {
   try { return git(ROOT, 'config', '--get', key).trim() } catch { return '' }
 }
 
-/** Whether Playwright browser binaries exist in the default cache or local copy. */
-function hasPlaywrightBrowsers(): boolean {
-  const candidates = [
-    process.env.PLAYWRIGHT_BROWSERS_PATH,
-    process.platform === 'win32'
-      ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'ms-playwright')
-      : process.platform === 'darwin'
-        ? join(homedir(), 'Library', 'Caches', 'ms-playwright')
-        : join(homedir(), '.cache', 'ms-playwright'),
-    join(ROOT, '.superpowers', 'browsers'),
-  ].filter((p): p is string => Boolean(p))
-  return candidates.some(dir => existsSync(dir) && readdirSync(dir).some(entry => /^(?:chromium|firefox|webkit)-/.test(entry)))
+/** Returns the Playwright engines whose expected executables are missing. */
+function missingPlaywrightBrowsers(): string[] {
+  const missing: string[] = []
+  if (!existsSync(chromium.executablePath())) missing.push('chromium')
+  if (!existsSync(webkit.executablePath())) missing.push('webkit')
+  const ffPath = firefox.executablePath()
+  const localCopy = join(ROOT, '.superpowers', 'browsers')
+  if (!existsSync(ffPath) && !existsSync(localCopy)) missing.push('firefox')
+  return missing
 }
 
 /** Checks the local environment and prints a summary. */
 function main(): number {
   readOptions(HELP, {})
   const hasBash = spawnSync(findBash(), ['-c', 'true']).status === 0
+  const missing = missingPlaywrightBrowsers()
   const { ok, checks } = checkEnvironment({
     nodeVersion: process.version,
     hooksPath: gitConfig('core.hooksPath'),
     userEmail: gitConfig('user.email'),
     hasPrivateTerms: existsSync(join(ROOT, '.private-terms')),
     sshHost: DEFAULT_HOST,
-    hasPlaywrightBrowsers: hasPlaywrightBrowsers(),
+    hasPlaywrightBrowsers: missing.length === 0,
     hasBash,
   })
   for (const c of checks) {
     const tag = c.status === 'ok' ? 'ok  ' : c.status === 'warn' ? 'WARN' : 'FAIL'
-    console.log(`${tag} ${c.name.padEnd(20)} ${c.detail}`)
+    const detail = c.name === 'Playwright browsers' && missing.length > 0 ? `missing: ${missing.join(', ')}` : c.detail
+    console.log(`${tag} ${c.name.padEnd(20)} ${detail}`)
     if (c.fix) console.log(`     Fix: ${c.fix}`)
   }
   return ok ? 0 : 1
