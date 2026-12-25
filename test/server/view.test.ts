@@ -98,7 +98,7 @@ test('seats show bids, tricks and card counts without the cards', () => {
 })
 
 test('shows who is missing, who hosts and who is watching whom', () => {
-  const t = run(playing(), 'eve', { t: 'watch', target: 1 })
+  const t = run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })
   const v = view(t, 'ann', without('dan').connected)
   expect(v.missing).toEqual([{ seat: 3, why: 'disconnected' }])
   expect(v.seats.map(s => [s.connected, s.isHost])).toEqual([[true, true], [true, false], [true, false], [false, false]])
@@ -107,7 +107,7 @@ test('shows who is missing, who hosts and who is watching whom', () => {
 })
 
 test('says why an open seat cannot be taken', () => {
-  let t = allLooked(run(playing(), 'eve', { t: 'watch', target: 1 }))
+  let t = allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 }))
   t = run(t, 'dan', { t: 'stand' })
   expect(view(t, 'eve').seats[3]!.claim).toBe('seen-other-cards')
   expect(view(t, 'fay').seats[3]!.claim).toBeNull()
@@ -121,7 +121,7 @@ test('the last trick and summary stay visible after the hand is scored', () => {
 })
 
 test('a confirmed trade card is known only to its owner until the swap', () => {
-  const before = run(trading(), 'eve', { t: 'watch', target: 0 })
+  const before = run(trading({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 0 })
   const after = actAs(before, 'ann', { type: 'trade', card: 'AH' })
   expect(view(before, 'bob').hand).toMatchObject({ phase: 'trading', choosing: [0, 2], gave: null, received: null })
   expect(view(after, 'ann').hand).toMatchObject({ choosing: [2], gave: 'AH', received: null })
@@ -132,7 +132,7 @@ test('a confirmed trade card is known only to its owner until the swap', () => {
 })
 
 test('after the swap only the two partners know what moved', () => {
-  let t = actAs(run(trading(), 'eve', { t: 'watch', target: 0 }), 'ann', { type: 'trade', card: 'AH' })
+  let t = actAs(run(trading({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 0 }), 'ann', { type: 'trade', card: 'AH' })
   t = actAs(t, 'cat', { type: 'trade', card: '2D' })
   expect(view(t, 'ann').hand).toMatchObject({ phase: 'playing', choosing: [], gave: null, received: '2D' })
   expect(view(t, 'cat').hand).toMatchObject({ gave: null, received: 'AH' })

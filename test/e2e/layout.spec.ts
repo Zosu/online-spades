@@ -96,6 +96,7 @@ test('every stage fits every screen', async ({ browser }) => {
   const players = pages.slice(0, 4)
   const [ann, , , dan, eve] = pages as [Page, Page, Page, Page, Page]
   await check(ann, 'lobby')
+  await ann.getByLabel('Spectators see').selectOption("One player's hand")
   await startGame(ann)
   await ann.getByRole('button', { name: 'Look at my cards' }).waitFor()
   await check(ann, 'blind nil choice')
@@ -124,6 +125,7 @@ test('trading fits every screen, with the longest names', async ({ browser }) =>
   const pages = await openPlayers(browser, server, ['WWWWWWWWWWWWWWWW', 'MMMMMMMMMMMMMMMM', 'WWWWWWWWWWWWWWWW', 'MMMMMMMMMMMMMMMM', 'Eve'])
   const players = pages.slice(0, 4)
   const [ann, bob, cat, dan, eve] = pages as [Page, Page, Page, Page, Page]
+  await ann.getByLabel('Spectators see').selectOption("One player's hand")
   await startGame(ann)
   await eve.getByRole('button', { name: 'Watch cards…' }).click()
   await eve.getByRole('button', { name: /'s hand$/ }).first().click()

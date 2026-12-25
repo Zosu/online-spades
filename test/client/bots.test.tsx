@@ -116,7 +116,7 @@ test('a bot’s seat offers itself by name, before any cards', async () => {
 })
 
 test('a spectator who has seen other cards is not offered the seat, nor is a player', () => {
-  const seen = chipForDan(allLooked(run(playing(), 'eve', { t: 'watch', target: 1 })))
+  const seen = chipForDan(allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })))
   table('eve', seen, danAway)
   noButton('Sit here instead of Chip')
   table('bob', seen, danAway)

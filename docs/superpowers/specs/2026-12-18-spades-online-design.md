@@ -100,7 +100,7 @@ Settings lock at the first deal and stay visible during play. They unlock when t
 | Blind nil value | 200 | 0 to 1000, in steps of 10 |
 | Who can go blind nil | a team trailing by 200 or more | anyone, or only a team trailing by at least 100 or 200 |
 | Blind nil card trade | on | on or off |
-| Spectators see | one player's hand | one player's hand, or all four hands |
+| Spectators see | all four hands | one player's hand, or all four hands |
 
 The exact ranges are **[call]**. cardgames.io has no blind nil and no spectators, so those defaults are ours.
 

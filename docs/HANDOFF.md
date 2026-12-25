@@ -1,6 +1,6 @@
 # Handoff Notes
 
-Last updated: 2026-12-19 (prep for public repository). The rules for keeping this file current are in `CLAUDE.md`.
+Last updated: 2026-12-25. The rules for keeping this file current are in `CLAUDE.md`.
 
 Machine-specific connection details, live VM state, and release logs live in `docs/LOCAL.md` and `docs/releases.md` (both ignored by Git, so they stay private).
 
@@ -23,6 +23,7 @@ Machine-specific connection details, live VM state, and release logs live in `do
 - **Scripts & deterministic checks** (`deterministic-scripts` branch): added `scripts/doctor.ts`, `scripts/pull-backup.ts`, `test/deploy/update.test.ts` (including rollback verification), and `.github/workflows/ci.yml`; separated `nightly` and `deploy` backup retention in `deploy/backup.ts` and `deploy/update.sh`; extended `.githooks/pre-commit` (branch and noreply-email guards) and added `.githooks/commit-msg`; extended `check-private` (commit messages + staged filenames), `verify` (private check, shell syntax, failing Playwright test names), `release` (deploy-file hash drift, DB change warning, backup freshness, timers, public `build-id.txt`), `audit-game` (trade-count checks, restart tracking, warning breakdown, `--redact`), `shots` (`--seed`, `--compare`), and `test/sim/run.ts` (`cli.ts` validation, `--help`, `--min-win-rate`).
 - **Numeric table rule inputs** (`numeric-rule-inputs` branch, released as `c619f5f`): replaced numeric rule dropdowns with `inputMode="numeric"` text inputs committing on blur or Enter, added hybrid controls for Losing score (fixed `-` prefix), Bag penalty (`Off` / `Every [field] bags`), and Who can go blind nil (`Anyone` / `A team trailing by [field] or more`, default `200`), and relaxed `settingsSchema` step checks to allow any whole number within shared `SETTING_LIMITS` (widening `blindNilDeficit` to `1`–`1000` or `null`).
 - **Backup glob fix** (`fix-backup-glob` branch): fixed `scripts/release.ts` and `scripts/pull-backup.ts` so they list `/var/lib/spades/backups` with `sudo ls -1t` and filter via `grep -E` instead of expanding `*.db` in the non-root shell (which silently returned empty on the `0700` directory).
+- **Default spectator view** (`default-spectator-all-hands` branch): changed `DEFAULT_SETTINGS.spectatorView` from `'one'` to `'all'` (`All four hands`); updated the design spec and tests (tests covering one-hand watching now opt in explicitly). Existing saved tables keep their saved setting.
 - `References/` is deliberately ignored and never committed (contains cardgames.io reference artwork).
 
 ## Next step
@@ -87,6 +88,7 @@ Made by the user on 2026-12-18 / 2026-12-19:
 - Court cards and suits use Nicu Buculei's CC0 "White deck" from OpenClipart (`src/client/art/cards/LICENSE.md`).
 - Preparing repo for public visibility: keep private ops notes in gitignored `docs/LOCAL.md` and `docs/releases.md`, no LICENSE file for now, per-IP and global caps for table creation (no invite code).
 - Numeric table rules use typed numeric-keypad inputs committing on blur/Enter (Option B), any whole number within sensible bounds (`SETTING_LIMITS`), and a fixed `-` prefix for Losing score.
+- Default **Spectators see** setting changed from one player's hand to all four hands (2026-12-25).
 
 ## Findings worth keeping
 

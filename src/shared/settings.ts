@@ -69,5 +69,5 @@ export const DEFAULT_SETTINGS: Settings = {
   blindNilValue: 200,
   blindNilDeficit: 200,
   blindNilTrade: true,
-  spectatorView: 'one',
+  spectatorView: 'all',
 }

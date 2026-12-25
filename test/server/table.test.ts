@@ -118,7 +118,7 @@ test('play waits while a seat is open', () => {
 })
 
 test('only a spectator who has seen no other hand can step in', () => {
-  let t = run(run(playing(), 'eve', { t: 'watch', target: 1 }), 'fay', { t: 'watch', target: 3 })
+  let t = run(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 }), 'fay', { t: 'watch', target: 3 })
   t = run(allLooked(t), 'dan', { t: 'stand' })
   expect(['eve', 'fay', 'new', 'ann'].map(p => claimBlock(t, p, 3))).toEqual(['seen-other-cards', null, null, 'already-seated'])
   expect(claimBlock(t, 'new', 0)).toBe('taken')
@@ -126,19 +126,19 @@ test('only a spectator who has seen no other hand can step in', () => {
 })
 
 test('someone who gave up a seat can reclaim only that one this hand', () => {
-  let t = run(allLooked(playing()), 'dan', { t: 'stand' })
+  let t = run(allLooked(playing({ spectatorView: 'one' })), 'dan', { t: 'stand' })
   t = run(t, 'cat', { t: 'stand' })
   expect([claimBlock(t, 'dan', 3), claimBlock(t, 'dan', 2)]).toEqual([null, 'seen-other-cards'])
   expect(visibleSeats(t, 'dan')).toEqual([3])
 })
 
 test('between hands anyone can step in', () => {
-  const t = finishHand(run(playing(), 'eve', { t: 'watch', target: 1 })).table
+  const t = finishHand(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })).table
   expect(claimBlock(run(t, 'dan', { t: 'stand' }), 'eve', 3)).toBeNull()
 })
 
 test('cancelling a hand frees everyone to step in and records nothing', () => {
-  const t = run(allLooked(run(playing(), 'eve', { t: 'watch', target: 1 })), 'dan', { t: 'stand' })
+  const t = run(allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })), 'dan', { t: 'stand' })
   const r = runFull(t, 'ann', { t: 'cancelHand', handId: t.handId! })
   expect([claimBlock(r.table, 'eve', 3), r.events, r.table.game!.hand]).toEqual([null, [], null])
   expect(() => run(r.table, 'ann', { t: 'cancelHand', handId: t.handId! })).toThrow('stale')
@@ -153,7 +153,7 @@ test('cancelling needs the host and a paused game', () => {
 })
 
 test('if every player gives up mid-hand, the hand is cancelled so that anyone can carry on', () => {
-  let t = allLooked(run(playing(), 'eve', { t: 'watch', target: 1 }))
+  let t = allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 }))
   for (const p of PLAYERS) t = run(t, p, { t: 'stand' })
   expect([t.phase, t.game!.hand, t.handId, t.hostId, claimBlock(t, 'eve', 0)]).toEqual(['playing', null, null, null, null])
   expect(run(t, 'eve', { t: 'sit', seat: 0 }).hostId).toBe('eve')
@@ -181,25 +181,25 @@ test('spectators cannot act', () =>
 // Watching
 
 test('cards nobody has looked at are visible to nobody', () => {
-  const t = run(playing(), 'eve', { t: 'watch', target: 1 })
+  const t = run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })
   expect(['ann', 'bob', 'eve'].map(p => visibleSeats(t, p))).toEqual([[], [], []])
 })
 
 test('players see their own cards; watchers see the one hand they chose', () => {
-  const t = allLooked(run(playing(), 'eve', { t: 'watch', target: 1 }))
+  const t = allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 }))
   expect(['ann', 'dan', 'eve', 'fay'].map(p => visibleSeats(t, p))).toEqual([[0], [3], [1], []])
 })
 
 test('a watched seat locks for the hand and can change between hands', () => {
-  const t = run(playing(), 'eve', { t: 'watch', target: 1 })
+  const t = run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })
   expect(() => run(t, 'eve', { t: 'watch', target: 2 })).toThrow('locked')
   expect(() => run(t, 'eve', { t: 'watch', target: null })).toThrow('locked')
   expect(run(finishHand(t).table, 'eve', { t: 'watch', target: 2 }).watching.eve).toBe(2)
 })
 
 test('one-hand mode refuses all hands, and players cannot watch', () => {
-  expect(() => run(playing(), 'eve', { t: 'watch', target: 'all' })).toThrow('not-allowed')
-  expect(() => run(playing(), 'ann', { t: 'watch', target: 1 })).toThrow('not-allowed')
+  expect(() => run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 'all' })).toThrow('not-allowed')
+  expect(() => run(playing({ spectatorView: 'one' }), 'ann', { t: 'watch', target: 1 })).toThrow('not-allowed')
 })
 
 test('all-hands mode shows looked-at hands only after asking', () => {
@@ -212,7 +212,7 @@ test('all-hands mode shows looked-at hands only after asking', () => {
 })
 
 test('taking a seat stops watching', () => {
-  const t = run(run(playing(), 'eve', { t: 'watch', target: 3 }), 'dan', { t: 'stand' })
+  const t = run(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 3 }), 'dan', { t: 'stand' })
   expect(run(t, 'eve', { t: 'sit', seat: 3 }).watching).toEqual({})
 })
 

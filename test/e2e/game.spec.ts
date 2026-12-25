@@ -134,6 +134,7 @@ test('a spectator who saw cards must wait until the hand is cancelled', async ({
   const pages = await openPlayers(browser, server, [...NAMES, 'Eve'])
   const players = pages.slice(0, 4)
   const [ann, , , dan, eve] = pages as [...Four, Page]
+  await ann.getByLabel('Spectators see').selectOption("One player's hand")
   await startGame(ann)
   await eve.getByRole('button', { name: 'Watch cards…' }).click()
   await eve.getByRole('button', { name: "Bob's hand" }).click()
@@ -200,6 +201,7 @@ test('a spectator is never sent cards from a hand they are not watching', async 
   const received: string[] = []
   eve.on('websocket', socket => socket.on('framereceived', frame => received.push(String(frame.payload))))
   await eve.reload()
+  await ann.getByLabel('Spectators see').selectOption("One player's hand")
   await startGame(ann)
   await eve.getByRole('button', { name: 'Watch cards…' }).click()
   await eve.getByRole('button', { name: "Bob's hand" }).click()

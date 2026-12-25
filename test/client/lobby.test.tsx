@@ -71,7 +71,7 @@ test('others see who will start, and the settings as text', () => {
   expect(screen.getByText('Losing score').nextSibling?.textContent).toBe('None')
   expect(screen.getByText('Bag penalty').nextSibling?.textContent).toBe('Every 10 bags')
   expect(screen.getByText('Who can go blind nil').nextSibling?.textContent).toBe('A team trailing by 200 or more')
-  expect(screen.getByText('Spectators see').nextSibling?.textContent).toBe("One player's hand")
+  expect(screen.getByText('Spectators see').nextSibling?.textContent).toBe('All four hands')
 })
 
 test('read-only bag penalty says Every bag for 1 and Off for null', () => {
@@ -86,7 +86,7 @@ test.each<[string, string, Partial<Settings>]>([
   ['Bag penalty', 'Off', { bagLimit: null }],
   ['Team bid limit', 'No limit', { teamBidCap: false }],
   ['Who can go blind nil', 'Anyone', { blindNilDeficit: null }],
-  ['Spectators see', 'All four hands', { spectatorView: 'all' }],
+  ['Spectators see', "One player's hand", { spectatorView: 'one' }],
 ])('changing %s to %s sends the full settings', async (label, option, change) => {
   const { send, user } = show('ann', lobby4(DEFAULT_SETTINGS))
   await user.selectOptions(screen.getByLabelText(label), option)

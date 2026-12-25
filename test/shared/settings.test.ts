@@ -12,7 +12,7 @@ test('defaults match the requirements', () =>
   expect(DEFAULT_SETTINGS).toEqual({
     target: 500, floor: null, bagLimit: 10, bagPenalty: 100, nilValue: 100,
     failedNilCounts: false, teamBidCap: true, blindNil: true, blindNilValue: 200,
-    blindNilDeficit: 200, blindNilTrade: true, spectatorView: 'one',
+    blindNilDeficit: 200, blindNilTrade: true, spectatorView: 'all',
   }))
 
 test.each([
@@ -26,7 +26,7 @@ test.each([
   { target: 100 }, { target: 525 }, { target: 1000 }, { floor: -100 }, { floor: -125 }, { floor: -1000 },
   { bagLimit: null }, { bagLimit: 1 }, { bagLimit: 20 }, { bagPenalty: 10 }, { bagPenalty: 123 }, { bagPenalty: 500 },
   { nilValue: 0 }, { nilValue: 75 }, { nilValue: 500 }, { blindNilValue: 0 }, { blindNilValue: 255 }, { blindNilValue: 1000 },
-  { blindNilDeficit: 1 }, { blindNilDeficit: 150 }, { blindNilDeficit: 1000 }, { blindNilDeficit: null }, { spectatorView: 'all' },
+  { blindNilDeficit: 1 }, { blindNilDeficit: 150 }, { blindNilDeficit: 1000 }, { blindNilDeficit: null }, { spectatorView: 'one' },
 ])('accepts %o', ok => expect(valid(ok)).toBe(true))
 
 test('settings from a page opened before trading existed are accepted, with trading on', () => {

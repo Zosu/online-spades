@@ -16,7 +16,7 @@ test('next clockwise sits on the left, partner at the top', () => {
 })
 
 test('players sit at the bottom, and watchers sit with whoever they watch', () => {
-  const t = run(playing(), 'eve', { t: 'watch', target: 1 })
+  const t = run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })
   expect(['cat', 'eve', 'fay'].map(p => viewpointOf(seenBy(p, t)))).toEqual([2, 1, 0])
 })
 

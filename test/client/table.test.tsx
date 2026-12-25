@@ -250,7 +250,7 @@ test('each court card has its own picture, and other cards have none', () => {
 })
 
 test('other players’ cards are face down, and a watched hand is shown but cannot be played', async () => {
-  const t = allBid(run(playing(), 'eve', { t: 'watch', target: 0 }))
+  const t = allBid(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 0 }))
   const { send, user } = show('eve', t)
   expect(screen.queryByRole('button', { name: /of hearts/ })).toBeNull()
   await user.click(screen.getByRole('img', { name: '5 of hearts' }))

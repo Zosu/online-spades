@@ -75,7 +75,7 @@ test('the disconnected player gets the seat back mid-hand', () => {
 })
 
 test('a spectator takes over a bot mid-hand unless they saw other cards', () => {
-  const t = botForDan(allLooked(run(playing(), 'eve', { t: 'watch', target: 1 })))
+  const t = botForDan(allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 })))
   expect(() => run(t, 'eve', { t: 'sit', seat: 3 }, noDan)).toThrow('seen-other-cards')
   const taken = run(t, 'fay', { t: 'sit', seat: 3 }, noDan)
   expect(occupants(taken)[3]).toBe('fay')

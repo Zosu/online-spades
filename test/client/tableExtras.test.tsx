@@ -73,7 +73,7 @@ test('an open seat offers itself, before any cards', async () => {
 })
 
 test('a seat you can’t take yet says when it will be free, and why', () => {
-  show('eve', danLeft(allLooked(run(playing(), 'eve', { t: 'watch', target: 1 }))))
+  show('eve', danLeft(allLooked(run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 }))))
   noButton('Sit here')
   expect(within(screen.getByRole('group', { name: 'Open seat 4' })).getByText('Free after this hand')).toBeTruthy()
   expect(screen.getByText(/You’ve seen another player’s cards this hand/)).toBeTruthy()
@@ -88,12 +88,12 @@ test('seated players are offered nothing', () => {
 // Spectators
 
 test('a spectator picks one hand to watch, then it is locked for the hand', async () => {
-  const { send, user } = show('eve', playing())
+  const { send, user } = show('eve', playing({ spectatorView: 'one' }))
   await user.click(button('Watch cards…'))
   await user.click(button("Cat's hand"))
   expect(send).toHaveBeenCalledWith({ t: 'watch', target: 2 })
   cleanup()
-  show('fay', run(playing(), 'fay', { t: 'watch', target: 2 }))
+  show('fay', run(playing({ spectatorView: 'one' }), 'fay', { t: 'watch', target: 2 }))
   expect(screen.getByText(/^Watching Cat’s hand\./)).toBeTruthy()
   noButton('Watch cards…')
 })
@@ -106,7 +106,7 @@ test('in all-hands mode there is one choice', async () => {
 })
 
 test('the menu lists who is watching whom', async () => {
-  const { user } = show('ann', run(playing(), 'eve', { t: 'watch', target: 1 }))
+  const { user } = show('ann', run(playing({ spectatorView: 'one' }), 'eve', { t: 'watch', target: 1 }))
   await user.click(button('Menu'))
   expect(screen.getByText('watching Bob')).toBeTruthy()
   expect(within(screen.getByRole('listitem', { name: 'Fay' })).getByText('watching the table')).toBeTruthy()
